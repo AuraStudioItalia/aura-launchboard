@@ -3,27 +3,33 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Aura Dashboard</title>
     <link rel="icon" href="images/aura-nobg.png" type="image/png">
-    
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
 
-    <style>
+    <style id="base-style">
         :root {
             --accent: #F05BFF;
+            --accent-2: #7000FF;
             --accent-glow: rgba(240, 91, 255, 0.35);
             --accent-soft: rgba(240, 91, 255, 0.1);
             --gradient: linear-gradient(135deg, #F05BFF 0%, #7000FF 100%);
             --transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+            --radius-lg: 22px;
+            --radius-md: 16px;
+            --danger: #ff6b6b;
+            --success: #34c759;
 
-            /* Light */
             --bg: #f2f2f7;
             --text: #1d1d1f;
             --text-muted: #6e6e73;
@@ -31,7 +37,9 @@
             --glass-hover: rgba(255,255,255,0.85);
             --border: rgba(0,0,0,0.07);
             --app-bg: #ffffff;
-            --dropdown-bg: rgba(255,255,255,0.92);
+            --dropdown-bg: rgba(255,255,255,0.94);
+            --modal-bg: rgba(255,255,255,0.96);
+            --backdrop: rgba(10,10,20,0.45);
             --shadow: 0 8px 24px rgba(0,0,0,0.08);
             --shadow-hover: 0 20px 48px rgba(240,91,255,0.2);
         }
@@ -45,25 +53,41 @@
                 --glass-hover: rgba(255,255,255,0.1);
                 --border: rgba(255,255,255,0.07);
                 --app-bg: rgba(28,28,32,0.9);
-                --dropdown-bg: rgba(22,22,26,0.95);
+                --dropdown-bg: rgba(22,22,26,0.96);
+                --modal-bg: rgba(24,24,29,0.97);
+                --backdrop: rgba(0,0,0,0.6);
                 --shadow: 0 8px 32px rgba(0,0,0,0.4);
                 --shadow-hover: 0 20px 60px rgba(240,91,255,0.25);
             }
         }
 
-        *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        [hidden] { display: none !important; }
+
+        html { -webkit-text-size-adjust: 100%; }
 
         body {
             background: var(--bg);
             color: var(--text);
-            font-family: 'Poppins', sans-serif;
+            font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
             min-height: 100vh;
-            overflow: hidden;
+            min-height: 100dvh;
+            overflow-x: hidden;
             display: flex;
             flex-direction: column;
+            transition: background 0.4s ease, color 0.4s ease;
         }
 
-        /* ─── Background ─── */
+        body.modal-open { overflow: hidden; }
+
+        button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+
+        :focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 3px;
+        }
+
         .bg-glow {
             position: fixed;
             inset: 0;
@@ -78,6 +102,7 @@
         }
         .glow-orb-1 {
             width: 700px; height: 700px;
+            max-width: 120vw; max-height: 120vw;
             background: radial-gradient(circle, rgba(240,91,255,0.18), transparent 70%);
             top: 50%; left: 50%;
             transform: translate(-50%,-50%);
@@ -86,11 +111,16 @@
             width: 400px; height: 400px;
             background: radial-gradient(circle, rgba(112,0,255,0.12), transparent 70%);
             bottom: -100px; right: -100px;
+            animation-name: pulseGlowSoft;
             animation-delay: -5s;
         }
         @keyframes pulseGlow {
             from { opacity: 0.4; transform: translate(-50%,-50%) scale(1); }
             to   { opacity: 0.6; transform: translate(-50%,-50%) scale(1.25); }
+        }
+        @keyframes pulseGlowSoft {
+            from { opacity: 0.4; transform: scale(1); }
+            to   { opacity: 0.7; transform: scale(1.2); }
         }
 
         .bg-grid {
@@ -106,12 +136,12 @@
             -webkit-mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, black 0%, transparent 100%);
         }
 
-        /* ─── Header ─── */
         header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 24px 36px;
+            gap: 12px;
+            padding: 22px 36px;
             z-index: 10;
             position: relative;
         }
@@ -121,30 +151,60 @@
             align-items: center;
             gap: 10px;
             text-decoration: none;
+            border-radius: 12px;
         }
-        .header-logo img { width: 32px; height: 32px; border-radius: 8px; }
+        .header-logo img { width: 34px; height: 34px; border-radius: 9px; }
         .header-logo-name {
             font-weight: 800;
-            font-size: 1rem;
+            font-size: 1.05rem;
+            letter-spacing: -0.01em;
             color: var(--text);
-            opacity: 0.8;
+            opacity: 0.85;
         }
 
-        /* ─── Profile pill ─── */
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .icon-btn {
+            width: 46px; height: 46px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            color: var(--text);
+            transition: var(--transition);
+        }
+        .icon-btn:hover {
+            background: var(--glass-hover);
+            border-color: rgba(240,91,255,0.3);
+            color: var(--accent);
+            box-shadow: 0 8px 32px var(--accent-glow);
+            transform: translateY(-2px);
+        }
+
+        .profile-wrap { position: relative; }
+
         .profile {
             display: flex;
             align-items: center;
             gap: 11px;
-            padding: 7px 14px 7px 7px;
+            padding: 6px 14px 6px 6px;
             background: var(--glass);
             backdrop-filter: blur(20px);
             -webkit-backdrop-filter: blur(20px);
             border: 1px solid var(--border);
             border-radius: 50px;
-            cursor: pointer;
             transition: var(--transition);
-            position: relative;
             box-shadow: var(--shadow);
+            text-align: left;
         }
         .profile:hover {
             background: var(--glass-hover);
@@ -158,11 +218,20 @@
             object-fit: cover;
             border: 2px solid var(--accent);
             flex-shrink: 0;
+            background: var(--accent-soft);
         }
 
-        .profile-text { display: flex; flex-direction: column; line-height: 1.2; }
-        .profile-name { font-size: 0.85rem; font-weight: 600; color: var(--text); }
-        .profile-uid  { font-size: 0.65rem; color: var(--text-muted); font-family: monospace; }
+        .profile-text { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+        .profile-name {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text);
+            max-width: 160px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .profile-uid { font-size: 0.65rem; color: var(--text-muted); font-family: ui-monospace, monospace; }
 
         .profile-chevron {
             font-size: 0.65rem;
@@ -170,15 +239,14 @@
             margin-left: 2px;
             transition: transform 0.3s;
         }
-        .profile.open .profile-chevron { transform: rotate(180deg); }
+        .profile[aria-expanded="true"] .profile-chevron { transform: rotate(180deg); }
 
-        /* ─── Dropdown ─── */
         .dropdown {
             display: none;
             position: absolute;
             top: calc(100% + 10px);
             right: 0;
-            width: 210px;
+            width: 220px;
             background: var(--dropdown-bg);
             backdrop-filter: blur(24px);
             -webkit-backdrop-filter: blur(24px);
@@ -187,22 +255,22 @@
             box-shadow: 0 16px 48px rgba(0,0,0,0.2);
             padding: 8px;
             z-index: 100;
-            animation: dropIn 0.2s ease both;
         }
+        .dropdown.open { display: block; animation: dropIn 0.2s ease both; }
         @keyframes dropIn {
             from { opacity: 0; transform: translateY(-8px) scale(0.97); }
             to   { opacity: 1; transform: translateY(0) scale(1); }
         }
 
-        .dropdown.open { display: block; }
-
         .dropdown-item {
             display: flex;
             align-items: center;
             gap: 10px;
+            width: 100%;
             padding: 11px 14px;
             color: var(--text);
             text-decoration: none;
+            text-align: left;
             font-size: 0.85rem;
             font-weight: 500;
             border-radius: 12px;
@@ -211,9 +279,8 @@
         .dropdown-item i { width: 16px; text-align: center; opacity: 0.6; }
         .dropdown-item:hover { background: var(--accent-soft); color: var(--accent); }
         .dropdown-item:hover i { opacity: 1; }
-        .dropdown-item.danger { color: #ff6b6b; }
-        .dropdown-item.danger i { color: #ff6b6b; }
-        .dropdown-item.danger:hover { background: rgba(255,107,107,0.1); color: #ff6b6b; }
+        .dropdown-item.danger, .dropdown-item.danger i { color: var(--danger); }
+        .dropdown-item.danger:hover { background: rgba(255,107,107,0.1); }
 
         .dropdown-divider {
             border: none;
@@ -221,34 +288,6 @@
             margin: 6px 0;
         }
 
-        /* ─── Greeting ─── */
-        .greeting {
-            text-align: center;
-            z-index: 2;
-            position: relative;
-            margin-bottom: 8px;
-            animation: fadeUp 0.6s ease both;
-        }
-        .greeting-label {
-            font-size: 0.75rem;
-            font-weight: 600;
-            letter-spacing: 0.1em;
-            text-transform: uppercase;
-            color: var(--accent);
-            margin-bottom: 4px;
-        }
-        .greeting-name {
-            font-size: clamp(1.4rem, 4vw, 2rem);
-            font-weight: 800;
-            letter-spacing: -0.02em;
-            opacity: 0.9;
-        }
-        @keyframes fadeUp {
-            from { opacity: 0; transform: translateY(12px); }
-            to   { opacity: 1; transform: translateY(0); }
-        }
-
-        /* ─── Main ─── */
         .main {
             flex: 1;
             display: flex;
@@ -257,23 +296,61 @@
             align-items: center;
             z-index: 2;
             padding: 0 20px 32px;
-            gap: 28px;
+            gap: 34px;
         }
 
-        /* ─── App Grid ─── */
+        .greeting {
+            text-align: center;
+            z-index: 2;
+            position: relative;
+            animation: fadeUp 0.6s ease both;
+        }
+        .greeting-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--accent);
+            background: var(--accent-soft);
+            padding: 5px 14px;
+            border-radius: 50px;
+            margin-bottom: 12px;
+        }
+        .greeting-name {
+            font-size: clamp(1.5rem, 4.5vw, 2.3rem);
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+        }
+        .greeting-date {
+            margin-top: 6px;
+            font-size: 0.82rem;
+            font-weight: 400;
+            color: var(--text-muted);
+            text-transform: capitalize;
+        }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
         .app-grid {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
-            gap: 20px;
-            max-width: 340px;
+            gap: 22px 18px;
+            max-width: 360px;
             width: 100%;
+            justify-items: center;
         }
 
         @media (min-width: 600px) {
             .app-grid {
-                grid-template-columns: repeat(6, 1fr);
-                max-width: 620px;
-                gap: 24px;
+                grid-template-columns: repeat(4, 1fr);
+                max-width: 520px;
+                gap: 30px 24px;
             }
         }
 
@@ -281,9 +358,10 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 10px;
+            gap: 11px;
             text-decoration: none;
             color: var(--text);
+            border-radius: var(--radius-lg);
             opacity: 0;
             transform: scale(0.75) translateY(10px);
             animation: appPop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
@@ -299,11 +377,13 @@
         .app-container:nth-child(4) { animation-delay: 0.32s; }
         .app-container:nth-child(5) { animation-delay: 0.40s; }
         .app-container:nth-child(6) { animation-delay: 0.48s; }
+        .app-container:nth-child(7) { animation-delay: 0.56s; }
+        .app-container:nth-child(8) { animation-delay: 0.64s; }
 
         .app-icon {
             width: 84px; height: 84px;
             background: var(--app-bg);
-            border-radius: 22px;
+            border-radius: var(--radius-lg);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -317,185 +397,964 @@
             content: '';
             position: absolute;
             inset: 0;
-            border-radius: 22px;
-            background: linear-gradient(135deg, rgba(255,255,255,0.12), transparent 60%);
+            border-radius: var(--radius-lg);
+            background: linear-gradient(135deg, rgba(255,255,255,0.14), transparent 60%);
             pointer-events: none;
         }
         .app-icon img { width: 100%; height: 100%; object-fit: cover; }
+        .app-icon.fallback img { display: none; }
+        .app-icon.fallback::before {
+            content: '\f009';
+            font-family: 'Font Awesome 6 Free';
+            font-weight: 900;
+            font-size: 1.6rem;
+            color: var(--accent);
+        }
 
-        .app-container:hover .app-icon {
+        .app-container:hover .app-icon,
+        .app-container:focus-visible .app-icon {
             transform: translateY(-10px) scale(1.06);
             box-shadow: var(--shadow-hover);
             border-color: rgba(240,91,255,0.3);
         }
 
         .app-label {
-            font-size: 0.75rem;
+            font-size: 0.78rem;
             font-weight: 500;
             color: var(--text-muted);
             transition: color 0.25s;
             text-align: center;
         }
-        .app-container:hover .app-label { color: var(--accent); }
+        .app-container:hover .app-label,
+        .app-container:focus-visible .app-label { color: var(--accent); }
 
-        /* ─── Footer hint ─── */
         .footer-hint {
-            position: fixed;
-            bottom: 24px;
-            left: 50%;
-            transform: translateX(-50%);
+            position: relative;
+            z-index: 5;
+            text-align: center;
+            padding: 0 20px 22px;
             font-size: 0.72rem;
             color: var(--text-muted);
-            opacity: 0.5;
-            z-index: 5;
-            white-space: nowrap;
+            opacity: 0.6;
+        }
+
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 200;
+            background: var(--backdrop);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            animation: fadeIn 0.2s ease both;
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .modal {
+            width: 100%;
+            max-width: 640px;
+            max-height: min(82vh, 720px);
+            display: flex;
+            flex-direction: column;
+            background: var(--modal-bg);
+            border: 1px solid var(--border);
+            border-radius: 26px;
+            box-shadow: 0 30px 80px rgba(0,0,0,0.35);
+            overflow: hidden;
+            animation: modalIn 0.3s cubic-bezier(0.34, 1.3, 0.64, 1) both;
+        }
+        @keyframes modalIn {
+            from { opacity: 0; transform: translateY(16px) scale(0.96); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .modal-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 22px 24px 16px;
+            border-bottom: 1px solid var(--border);
+        }
+        .modal-title-wrap { display: flex; align-items: center; gap: 12px; min-width: 0; }
+        .modal-title-icon {
+            width: 40px; height: 40px;
+            border-radius: 12px;
+            background: var(--gradient);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .modal-title { font-size: 1.1rem; font-weight: 800; letter-spacing: -0.01em; }
+        .modal-sub { font-size: 0.75rem; color: var(--text-muted); }
+
+        .modal-close {
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            color: var(--text-muted);
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+        .modal-close:hover { background: var(--accent-soft); color: var(--accent); }
+
+        .modal-body {
+            padding: 18px 24px 24px;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+        }
+
+        .theme-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 14px;
+        }
+
+        .theme-card {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding: 16px;
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            transition: var(--transition);
+        }
+        .theme-card:hover { border-color: rgba(240,91,255,0.3); background: var(--glass-hover); }
+        .theme-card.active {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 1px var(--accent), 0 8px 28px var(--accent-glow);
+        }
+
+        .theme-card-top { display: flex; align-items: flex-start; gap: 12px; }
+        .theme-swatch {
+            width: 42px; height: 42px;
+            border-radius: 12px;
+            background: var(--gradient);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            flex-shrink: 0;
+        }
+        .theme-swatch.plain { background: var(--app-bg); color: var(--text-muted); border: 1px solid var(--border); }
+        .theme-info { min-width: 0; flex: 1; }
+        .theme-name {
+            font-size: 0.92rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            word-break: break-word;
+        }
+        .theme-badge {
+            font-size: 0.6rem;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--accent);
+            background: var(--accent-soft);
+            padding: 2px 8px;
+            border-radius: 50px;
+        }
+        .theme-bio {
+            margin-top: 3px;
+            font-size: 0.76rem;
+            line-height: 1.45;
+            color: var(--text-muted);
+            word-break: break-word;
+        }
+
+        .theme-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .theme-state { font-size: 0.74rem; color: var(--text-muted); }
+
+        .switch {
+            position: relative;
+            width: 48px; height: 28px;
+            border-radius: 50px;
+            background: rgba(128,128,140,0.35);
+            transition: background 0.25s;
+            flex-shrink: 0;
+        }
+        .switch::after {
+            content: '';
+            position: absolute;
+            top: 3px; left: 3px;
+            width: 22px; height: 22px;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            transition: transform 0.25s cubic-bezier(0.34, 1.4, 0.64, 1);
+        }
+        .switch[aria-checked="true"] { background: var(--gradient); }
+        .switch[aria-checked="true"]::after { transform: translateX(20px); }
+        .switch:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .panel-msg {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            padding: 26px 10px;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+        .panel-msg i { font-size: 1.4rem; color: var(--accent); }
+        .panel-msg .spin { animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .btn {
+            padding: 9px 18px;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #fff;
+            background: var(--gradient);
+            transition: var(--transition);
+        }
+        .btn:hover { box-shadow: 0 8px 24px var(--accent-glow); transform: translateY(-1px); }
+
+        .section-title {
+            font-size: 0.7rem;
+            font-weight: 600;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin: 20px 2px 10px;
+        }
+        .section-title:first-child { margin-top: 0; }
+
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: 28px;
+            transform: translate(-50%, 20px);
+            z-index: 300;
+            max-width: calc(100vw - 40px);
+            padding: 11px 20px;
+            border-radius: 50px;
+            background: var(--dropdown-bg);
+            color: var(--text);
+            border: 1px solid var(--border);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+            font-size: 0.8rem;
+            font-weight: 500;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s, transform 0.25s;
+        }
+        .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+        @media (max-width: 520px) {
+            header { padding: 16px 16px; }
+            .profile-text { display: none; }
+            .profile { padding: 6px 12px 6px 6px; }
+            .header-logo-name { display: none; }
+            .app-icon { width: 76px; height: 76px; }
+            .modal-head { padding: 18px 18px 14px; }
+            .modal-body { padding: 16px 18px 20px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.001ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.001ms !important;
+            }
+            .app-container { opacity: 1; transform: none; }
         }
     </style>
 </head>
 <body>
 
-    <div class="bg-glow">
+    <div class="bg-glow" aria-hidden="true">
         <div class="glow-orb glow-orb-1"></div>
         <div class="glow-orb glow-orb-2"></div>
     </div>
-    <div class="bg-grid"></div>
+    <div class="bg-grid" aria-hidden="true"></div>
 
     <header>
-        <a href="/index.html" class="header-logo">
-            <img src="images/aura-nobg.png" alt="Aura">
+        <a href="/index.html" class="header-logo" aria-label="Aura, vai alla home">
+            <img src="images/aura-nobg.png" alt="" width="34" height="34">
             <span class="header-logo-name">Aura</span>
         </a>
 
-        <div class="profile" id="profile-trigger">
-            <img id="profile-img" class="profile-avatar" src="images/default.png" alt="User">
-            <div class="profile-text">
-                <span class="profile-name" id="profile-name">Caricamento...</span>
-                <span class="profile-uid"  id="profile-uid">ID: —</span>
-            </div>
-            <i class="fa-solid fa-chevron-down profile-chevron"></i>
+        <div class="header-actions">
+            <button type="button" class="icon-btn" id="themes-open-btn" aria-label="Apri temi" title="Temi" aria-haspopup="dialog">
+                <i class="fa-solid fa-palette" aria-hidden="true"></i>
+            </button>
 
-            <div class="dropdown" id="profile-menu">
-                <a href="settings.html" class="dropdown-item">
-                    <i class="fa-solid fa-gear"></i> Impostazioni
-                </a>
-                <a href="https://support.aurastudioitalia.it" class="dropdown-item">
-                    <i class="fa-solid fa-circle-question"></i> Supporto
-                </a>
-                <hr class="dropdown-divider">
-                <a href="https://discord.gg/JQJyEuufU9" class="dropdown-item" target="_blank">
-                    <i class="fa-brands fa-discord"></i> Discord
-                </a>
-                <a href="https://whatsapp.com/channel/0029VanxEbwL2AU4MyDa1x1n" class="dropdown-item" target="_blank">
-                    <i class="fa-brands fa-whatsapp"></i> WhatsApp
-                </a>
-                <hr class="dropdown-divider">
-                <a href="#" class="dropdown-item danger" id="logout-btn">
-                    <i class="fa-solid fa-arrow-right-from-bracket"></i> Esci
-                </a>
+            <div class="profile-wrap">
+                <button type="button" class="profile" id="profile-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="profile-menu">
+                    <img id="profile-img" class="profile-avatar" src="images/default.png" alt="" width="34" height="34">
+                    <span class="profile-text">
+                        <span class="profile-name" id="profile-name">Caricamento...</span>
+                        <span class="profile-uid" id="profile-uid">ID: —</span>
+                    </span>
+                    <i class="fa-solid fa-chevron-down profile-chevron" aria-hidden="true"></i>
+                </button>
+
+                <div class="dropdown" id="profile-menu" role="menu">
+                    <a href="settings.html" class="dropdown-item" role="menuitem">
+                        <i class="fa-solid fa-gear" aria-hidden="true"></i> Impostazioni
+                    </a>
+                    <button type="button" class="dropdown-item" id="themes-menu-btn" role="menuitem">
+                        <i class="fa-solid fa-palette" aria-hidden="true"></i> Temi
+                    </button>
+                    <a href="https://support.aurastudioitalia.it" class="dropdown-item" role="menuitem">
+                        <i class="fa-solid fa-circle-question" aria-hidden="true"></i> Supporto
+                    </a>
+                    <hr class="dropdown-divider">
+                    <a href="https://discord.gg/JQJyEuufU9" class="dropdown-item" role="menuitem" target="_blank" rel="noopener noreferrer">
+                        <i class="fa-brands fa-discord" aria-hidden="true"></i> Discord
+                    </a>
+                    <a href="https://whatsapp.com/channel/0029VanxEbwL2AU4MyDa1x1n" class="dropdown-item" role="menuitem" target="_blank" rel="noopener noreferrer">
+                        <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp
+                    </a>
+                    <hr class="dropdown-divider">
+                    <button type="button" class="dropdown-item danger" id="logout-btn" role="menuitem">
+                        <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Esci
+                    </button>
+                </div>
             </div>
         </div>
     </header>
 
     <main class="main">
         <div class="greeting">
-            <div class="greeting-label">Launchboard</div>
-            <div class="greeting-name" id="greeting-name">Benvenuto 👋</div>
+            <div class="greeting-label"><i class="fa-solid fa-rocket" aria-hidden="true"></i> Launchboard</div>
+            <h1 class="greeting-name" id="greeting-name">Benvenuto 👋</h1>
+            <p class="greeting-date" id="greeting-date"></p>
         </div>
 
-        <div class="app-grid">
+        <nav class="app-grid" aria-label="Applicazioni Aura">
             <a href="https://nyra.aurastudioitalia.it/app" class="app-container">
-                <div class="app-icon"><img src="images/apps/nyra.png" alt="Nyra"></div>
+                <div class="app-icon"><img src="images/apps/nyra.png" alt="" width="84" height="84"></div>
                 <span class="app-label">Nyra</span>
             </a>
             <a href="https://store.aurastudioitalia.it" class="app-container">
-                <div class="app-icon"><img src="images/apps/store.png" alt="Store"></div>
+                <div class="app-icon"><img src="images/apps/store.png" alt="" width="84" height="84"></div>
                 <span class="app-label">Store</span>
             </a>
-            <a href="https://ko-fi.com/s/a65febefc1" class="app-container">
-                <div class="app-icon"><img src="images/apps/chat.png" alt="Chat"></div>
+            <a href="https://ko-fi.com/s/a65febefc1" class="app-container" target="_blank" rel="noopener noreferrer">
+                <div class="app-icon"><img src="images/apps/chat.png" alt="" width="84" height="84"></div>
                 <span class="app-label">Chat</span>
             </a>
             <a href="https://verse.aurastudioitalia.it" class="app-container">
-                <div class="app-icon"><img src="images/apps/verse.png" alt="Verse"></div>
+                <div class="app-icon"><img src="images/apps/verse.png" alt="" width="84" height="84"></div>
                 <span class="app-label">AuraVerse</span>
             </a>
-            <a href="https://github.com/madebyanto/pctool.aura/releases/tag/FinalUpdate" class="app-container">
-                <div class="app-icon"><img src="images/apps/acm.png" alt="ACM"></div>
+            <a href="https://github.com/madebyanto/pctool.aura/releases/tag/FinalUpdate" class="app-container" target="_blank" rel="noopener noreferrer">
+                <div class="app-icon"><img src="images/apps/acm.png" alt="" width="84" height="84"></div>
                 <span class="app-label">ACM</span>
             </a>
             <a href="https://docs.aurastudioitalia.it" class="app-container">
-                <div class="app-icon"><img src="images/apps/auradocs.png" alt="Docs"></div>
+                <div class="app-icon"><img src="images/apps/auradocs.svg" alt="" width="84" height="84"></div>
                 <span class="app-label">Docs</span>
             </a>
             <a href="https://tasks.aurastudioitalia.it" class="app-container">
-                <div class="app-icon"><img src="images/apps/auratasks.svg" alt="Tasks"></div>
+                <div class="app-icon"><img src="images/apps/auratasks.svg" alt="" width="84" height="84"></div>
                 <span class="app-label">Tasks</span>
             </a>
             <a href="https://calendar.aurastudioitalia.it" class="app-container">
-                <div class="app-icon"><img src="images/apps/auracalendar.svg" alt="Calendar"></div>
+                <div class="app-icon"><img src="images/apps/auracalendar.svg" alt="" width="84" height="84"></div>
                 <span class="app-label">Calendar</span>
             </a>
-        </div>
+        </nav>
     </main>
 
     <p class="footer-hint" id="footer-hint">Aura Launchboard</p>
 
+    <div class="modal-backdrop" id="themes-backdrop" hidden>
+        <div class="modal" id="themes-modal" role="dialog" aria-modal="true" aria-labelledby="themes-title">
+            <div class="modal-head">
+                <div class="modal-title-wrap">
+                    <div class="modal-title-icon" aria-hidden="true"><i class="fa-solid fa-palette"></i></div>
+                    <div>
+                        <h2 class="modal-title" id="themes-title">Temi</h2>
+                        <p class="modal-sub">Personalizza l'aspetto del tuo Launchboard</p>
+                    </div>
+                </div>
+                <button type="button" class="modal-close" id="themes-close-btn" aria-label="Chiudi">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="modal-body" id="themes-body" aria-live="polite"></div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
     <script>
-        const firebaseConfig = {
-            apiKey: "AIzaSyDsrHAtIh5bsYDHa1wz0LMcmciChAoRikU",
-            authDomain: "myauraid-f03c6.firebaseapp.com",
-            projectId: "myauraid-f03c6",
-            storageBucket: "myauraid-f03c6.appspot.com",
-            messagingSenderId: "190478237725",
-            appId: "1:190478237725:web:0d39907473f511b85a06f4"
-        };
-        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-        const auth = firebase.auth();
-        const db   = firebase.firestore();
+        (function () {
+            'use strict';
 
-        // ── Dropdown ──
-        const trigger  = document.getElementById('profile-trigger');
-        const menu     = document.getElementById('profile-menu');
+            var STORAGE_KEY = 'aura_launchboard_theme';
+            var CACHE_KEY = 'aura_launchboard_theme_cache';
+            var THEMES_COLLECTION = 'themes-launchboard';
+            var MAX_CSS_LENGTH = 100000;
+            var THEME_STYLE_ID = 'theme-style';
+            var themesDisabledByUrl = false;
 
-        trigger.addEventListener('click', e => {
-            e.stopPropagation();
-            const isOpen = menu.classList.toggle('open');
-            trigger.classList.toggle('open', isOpen);
-        });
-        window.addEventListener('click', () => {
-            menu.classList.remove('open');
-            trigger.classList.remove('open');
-        });
+            try {
+                themesDisabledByUrl = new URLSearchParams(window.location.search).get('notheme') === '1';
+            } catch (e) {
+                themesDisabledByUrl = false;
+            }
 
-        // ── Logout ──
-        document.getElementById('logout-btn').addEventListener('click', async e => {
-            e.preventDefault();
-            await auth.signOut();
-            window.location.href = 'index.html';
-        });
+            function $(id) { return document.getElementById(id); }
 
-        // ── Auth & Data ──
-        function getGreeting() {
-            const h = new Date().getHours();
-            if (h < 12) return 'Buongiorno';
-            if (h < 18) return 'Buon pomeriggio';
-            return 'Buonasera';
-        }
+            function storageGet(key) {
+                try { return window.localStorage.getItem(key); } catch (e) { return null; }
+            }
+            function storageSet(key, value) {
+                try { window.localStorage.setItem(key, value); } catch (e) {}
+            }
+            function storageRemove(key) {
+                try { window.localStorage.removeItem(key); } catch (e) {}
+            }
 
-        auth.onAuthStateChanged(user => {
-            if (!user) { window.location.href = 'index.html'; return; }
+            function isValidDocId(id) {
+                return typeof id === 'string' && id.length > 0 && id.length <= 150 &&
+                    id.indexOf('/') === -1 && id !== '.' && id !== '..' && !/^__.*__$/.test(id);
+            }
 
-            db.collection('users').doc(user.uid).get().then(doc => {
-                if (!doc.exists) return;
-                const data = doc.data();
-                const nome = data.nome || '';
-                document.getElementById('profile-name').textContent   = `${nome} ${data.cognome || ''}`.trim();
-                document.getElementById('profile-img').src            = data.profileImage || 'images/default.png';
-                document.getElementById('profile-uid').textContent    = 'ID: ' + user.uid.substring(0, 12) + '…';
-                document.getElementById('greeting-name').textContent  = `${getGreeting()}, ${nome} 👋`;
-                document.getElementById('footer-hint').textContent    = 'Aura Launchboard · ' + user.uid.substring(0, 8) + '…';
-            }).catch(err => console.error('Errore:', err));
-        });
+            function safeImageUrl(value) {
+                if (typeof value !== 'string') return null;
+                var v = value.trim();
+                if (!v || v.length > 2048) return null;
+                if (/^https:\/\//i.test(v)) return v;
+                if (/^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+\/=]+$/i.test(v)) return v;
+                if (/^(?![a-z][a-z0-9+.\-]*:)(?!\/\/)[^\s<>"']+$/i.test(v)) return v;
+                return null;
+            }
+
+            function decodeCssEscapes(input) {
+                return input
+                    .replace(/\\([0-9a-fA-F]{1,6})\s?/g, function (m, hex) {
+                        var code = parseInt(hex, 16);
+                        if (!code || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)) return '';
+                        try { return String.fromCodePoint(code); } catch (e) { return ''; }
+                    })
+                    .replace(/\\([\s\S])/g, '$1');
+            }
+
+            function isSafeCssUrl(raw) {
+                var u = raw.trim();
+                if (!u || u.length > 4096) return false;
+                if (/^https:\/\//i.test(u)) return true;
+                if (/^data:image\/(png|jpe?g|gif|webp|svg\+xml)[;,]/i.test(u)) return true;
+                if (/^#/.test(u)) return true;
+                if (/^\/\//.test(u)) return false;
+                if (/^[a-z][a-z0-9+.\-]*:/i.test(u)) return false;
+                return true;
+            }
+
+            function sanitizeCss(raw) {
+                if (typeof raw !== 'string') return null;
+                var css = raw.trim();
+                if (!css || css.length > MAX_CSS_LENGTH) return null;
+
+                css = css.replace(/\/\*[\s\S]*?\*\//g, '');
+                css = css.replace(/\u0000/g, '');
+                if (/[<]/.test(css)) return null;
+
+                var decoded = decodeCssEscapes(css).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+
+                if (/@import|@namespace|@charset|expression\s*\(|behaviou?r\s*:|-moz-binding|javascript\s*:|vbscript\s*:|livescript\s*:/i.test(decoded)) {
+                    return null;
+                }
+
+                var urlTotal = (decoded.match(/url\s*\(/gi) || []).length;
+                var urlOk = 0;
+                var urlRegex = /url\s*\(\s*(?:"([^"]*)"|'([^']*)'|([^"')\s][^)]*?))\s*\)/gi;
+                var m;
+                while ((m = urlRegex.exec(decoded)) !== null) {
+                    var target = m[1] !== undefined ? m[1] : (m[2] !== undefined ? m[2] : m[3]);
+                    if (!isSafeCssUrl(target)) return null;
+                    urlOk++;
+                }
+                if (urlOk !== urlTotal) return null;
+
+                var open = (css.match(/\{/g) || []).length;
+                var close = (css.match(/\}/g) || []).length;
+                if (open !== close) return null;
+
+                return css;
+            }
+
+            function removeThemeStyle() {
+                var existing = $(THEME_STYLE_ID);
+                if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+                document.documentElement.removeAttribute('data-theme');
+            }
+
+            function applyThemeStyle(id, css) {
+                removeThemeStyle();
+                var el = document.createElement('style');
+                el.id = THEME_STYLE_ID;
+                el.setAttribute('data-theme-id', id);
+                el.textContent = css;
+                document.head.appendChild(el);
+                document.documentElement.setAttribute('data-theme', id);
+            }
+
+            function readCache() {
+                var raw = storageGet(CACHE_KEY);
+                if (!raw) return null;
+                try {
+                    var parsed = JSON.parse(raw);
+                    if (parsed && isValidDocId(parsed.id) && typeof parsed.css === 'string') return parsed;
+                } catch (e) {}
+                return null;
+            }
+
+            function writeCache(id, css) {
+                try { storageSet(CACHE_KEY, JSON.stringify({ id: id, css: css })); } catch (e) {}
+            }
+
+            function clearLocalTheme() {
+                storageRemove(STORAGE_KEY);
+                storageRemove(CACHE_KEY);
+            }
+
+            (function applyEarly() {
+                if (themesDisabledByUrl) return;
+                var savedId = storageGet(STORAGE_KEY);
+                var cache = readCache();
+                if (!savedId || !cache || cache.id !== savedId) return;
+                var safe = sanitizeCss(cache.css);
+                if (safe) applyThemeStyle(cache.id, safe);
+            })();
+
+            var firebaseConfig = {
+                apiKey: "AIzaSyDsrHAtIh5bsYDHa1wz0LMcmciChAoRikU",
+                authDomain: "myauraid-f03c6.firebaseapp.com",
+                projectId: "myauraid-f03c6",
+                storageBucket: "myauraid-f03c6.appspot.com",
+                messagingSenderId: "190478237725",
+                appId: "1:190478237725:web:0d39907473f511b85a06f4"
+            };
+
+            if (typeof firebase === 'undefined') {
+                $('profile-name').textContent = 'Errore di caricamento';
+                return;
+            }
+
+            if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+            var auth = firebase.auth();
+            var db = firebase.firestore();
+
+            var state = {
+                uid: null,
+                activeId: null,
+                themes: [],
+                themesStatus: 'idle',
+                busy: false,
+                lastFocus: null
+            };
+
+            var toastTimer = null;
+            function showToast(message) {
+                var el = $('toast');
+                el.textContent = message;
+                el.classList.add('show');
+                if (toastTimer) clearTimeout(toastTimer);
+                toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2800);
+            }
+
+            var trigger = $('profile-trigger');
+            var menu = $('profile-menu');
+
+            function setMenu(open) {
+                menu.classList.toggle('open', open);
+                trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+
+            trigger.addEventListener('click', function (e) {
+                e.stopPropagation();
+                setMenu(!menu.classList.contains('open'));
+            });
+            menu.addEventListener('click', function (e) { e.stopPropagation(); });
+            document.addEventListener('click', function () { setMenu(false); });
+
+            $('logout-btn').addEventListener('click', function (e) {
+                e.preventDefault();
+                auth.signOut().catch(function (err) {
+                    console.error('Errore uscita:', err);
+                }).then(function () {
+                    window.location.href = 'index.html';
+                });
+            });
+
+            Array.prototype.forEach.call(document.querySelectorAll('.app-icon img'), function (img) {
+                img.addEventListener('error', function () {
+                    if (img.parentNode) img.parentNode.classList.add('fallback');
+                });
+            });
+
+            var backdrop = $('themes-backdrop');
+            var modal = $('themes-modal');
+            var body = $('themes-body');
+
+            function focusableInModal() {
+                return Array.prototype.filter.call(
+                    modal.querySelectorAll('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'),
+                    function (el) { return !el.hidden && el.offsetParent !== null; }
+                );
+            }
+
+            function openModal() {
+                setMenu(false);
+                state.lastFocus = document.activeElement;
+                backdrop.hidden = false;
+                document.body.classList.add('modal-open');
+                renderThemes();
+                if (state.themesStatus === 'idle' || state.themesStatus === 'error') loadThemes();
+                $('themes-close-btn').focus();
+            }
+
+            function closeModal() {
+                if (backdrop.hidden) return;
+                backdrop.hidden = true;
+                document.body.classList.remove('modal-open');
+                if (state.lastFocus && typeof state.lastFocus.focus === 'function') {
+                    try { state.lastFocus.focus(); } catch (e) {}
+                }
+            }
+
+            $('themes-open-btn').addEventListener('click', openModal);
+            $('themes-menu-btn').addEventListener('click', openModal);
+            $('themes-close-btn').addEventListener('click', closeModal);
+            backdrop.addEventListener('mousedown', function (e) {
+                if (e.target === backdrop) closeModal();
+            });
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') {
+                    if (!backdrop.hidden) closeModal();
+                    else if (menu.classList.contains('open')) { setMenu(false); trigger.focus(); }
+                    return;
+                }
+                if (e.key === 'Tab' && !backdrop.hidden) {
+                    var items = focusableInModal();
+                    if (!items.length) return;
+                    var first = items[0];
+                    var last = items[items.length - 1];
+                    if (e.shiftKey && document.activeElement === first) {
+                        e.preventDefault();
+                        last.focus();
+                    } else if (!e.shiftKey && document.activeElement === last) {
+                        e.preventDefault();
+                        first.focus();
+                    } else if (!modal.contains(document.activeElement)) {
+                        e.preventDefault();
+                        first.focus();
+                    }
+                }
+            });
+
+            function el(tag, className, text) {
+                var node = document.createElement(tag);
+                if (className) node.className = className;
+                if (text !== undefined && text !== null) node.textContent = text;
+                return node;
+            }
+
+            function icon(classes) {
+                var i = document.createElement('i');
+                i.className = classes;
+                i.setAttribute('aria-hidden', 'true');
+                return i;
+            }
+
+            function persistRemote(value) {
+                if (!state.uid) return;
+                try {
+                    db.collection('users').doc(state.uid).set({ activeTheme: value }, { merge: true }).catch(function () {});
+                } catch (e) {}
+            }
+
+            function activateTheme(theme) {
+                var safe = sanitizeCss(theme.css);
+                if (!safe) {
+                    showToast('Questo tema non è valido o non è sicuro');
+                    return false;
+                }
+                applyThemeStyle(theme.id, safe);
+                state.activeId = theme.id;
+                storageSet(STORAGE_KEY, theme.id);
+                writeCache(theme.id, safe);
+                persistRemote(theme.id);
+                return true;
+            }
+
+            function deactivateTheme() {
+                removeThemeStyle();
+                state.activeId = null;
+                clearLocalTheme();
+                persistRemote(null);
+            }
+
+            function buildThemeCard(theme) {
+                var isDefault = theme === null;
+                var active = isDefault ? state.activeId === null : state.activeId === theme.id;
+
+                var card = el('div', 'theme-card' + (active ? ' active' : ''));
+
+                var top = el('div', 'theme-card-top');
+                var swatch = el('div', 'theme-swatch' + (isDefault ? ' plain' : ''));
+                swatch.appendChild(icon(isDefault ? 'fa-solid fa-circle-half-stroke' : 'fa-solid fa-wand-magic-sparkles'));
+                top.appendChild(swatch);
+
+                var info = el('div', 'theme-info');
+                var nameRow = el('div', 'theme-name');
+                nameRow.appendChild(el('span', null, isDefault ? 'Tema normale' : theme.name));
+                if (active) nameRow.appendChild(el('span', 'theme-badge', 'Attivo'));
+                info.appendChild(nameRow);
+                info.appendChild(el('p', 'theme-bio', isDefault ? 'Lo stile predefinito di Aura Launchboard.' : (theme.bio || 'Nessuna descrizione.')));
+                top.appendChild(info);
+                card.appendChild(top);
+
+                var actions = el('div', 'theme-actions');
+                actions.appendChild(el('span', 'theme-state', active ? 'In uso' : (isDefault ? 'Disattiva i temi' : 'Non attivo')));
+
+                var sw = document.createElement('button');
+                sw.type = 'button';
+                sw.className = 'switch';
+                sw.setAttribute('role', 'switch');
+                sw.setAttribute('aria-checked', active ? 'true' : 'false');
+                sw.setAttribute('aria-label', isDefault ? 'Usa il tema normale' : 'Attiva il tema ' + theme.name);
+                sw.disabled = state.busy || (isDefault && active);
+
+                sw.addEventListener('click', function () {
+                    if (state.busy) return;
+                    state.busy = true;
+                    try {
+                        if (isDefault) {
+                            if (state.activeId !== null) {
+                                deactivateTheme();
+                                showToast('Tema normale ripristinato');
+                            }
+                        } else if (state.activeId === theme.id) {
+                            deactivateTheme();
+                            showToast('Tema disattivato');
+                        } else if (activateTheme(theme)) {
+                            showToast('Tema "' + theme.name + '" attivato');
+                        }
+                    } finally {
+                        state.busy = false;
+                    }
+                    renderThemes();
+                });
+
+                actions.appendChild(sw);
+                card.appendChild(actions);
+                return card;
+            }
+
+            function renderThemes() {
+                var focusedLabel = null;
+                if (document.activeElement && body.contains(document.activeElement)) {
+                    focusedLabel = document.activeElement.getAttribute('aria-label');
+                }
+
+                while (body.firstChild) body.removeChild(body.firstChild);
+
+                body.appendChild(el('div', 'section-title', 'Predefinito'));
+                var defaultList = el('div', 'theme-list');
+                defaultList.appendChild(buildThemeCard(null));
+                body.appendChild(defaultList);
+
+                if (state.themesStatus === 'loading' || state.themesStatus === 'idle') {
+                    var loading = el('div', 'panel-msg');
+                    var spinner = icon('fa-solid fa-circle-notch spin');
+                    loading.appendChild(spinner);
+                    loading.appendChild(el('span', null, 'Caricamento temi…'));
+                    body.appendChild(loading);
+                } else if (state.themesStatus === 'error') {
+                    var err = el('div', 'panel-msg');
+                    err.appendChild(icon('fa-solid fa-triangle-exclamation'));
+                    err.appendChild(el('span', null, 'Impossibile caricare i temi. Controlla la connessione.'));
+                    var retry = el('button', 'btn', 'Riprova');
+                    retry.type = 'button';
+                    retry.addEventListener('click', loadThemes);
+                    err.appendChild(retry);
+                    body.appendChild(err);
+                } else if (!state.themes.length) {
+                    var empty = el('div', 'panel-msg');
+                    empty.appendChild(icon('fa-regular fa-face-smile'));
+                    empty.appendChild(el('span', null, 'Nessun tema disponibile al momento.'));
+                    body.appendChild(empty);
+                } else {
+                    body.appendChild(el('div', 'section-title', 'Temi disponibili'));
+                    var list = el('div', 'theme-list');
+                    state.themes.forEach(function (t) { list.appendChild(buildThemeCard(t)); });
+                    body.appendChild(list);
+                }
+
+                if (focusedLabel) {
+                    var buttons = body.querySelectorAll('button');
+                    for (var i = 0; i < buttons.length; i++) {
+                        if (buttons[i].getAttribute('aria-label') === focusedLabel) {
+                            buttons[i].focus();
+                            break;
+                        }
+                    }
+                }
+            }
+
+            function isVisible(value) {
+                return value === true || value === 'true';
+            }
+
+            function loadThemes() {
+                if (state.themesStatus === 'loading') return;
+                state.themesStatus = 'loading';
+                renderThemes();
+
+                db.collection(THEMES_COLLECTION).get().then(function (snapshot) {
+                    var list = [];
+                    snapshot.forEach(function (doc) {
+                        var data = doc.data() || {};
+                        if (!isVisible(data.visible)) return;
+                        list.push({
+                            id: doc.id,
+                            name: String(data.name || doc.id).slice(0, 60),
+                            bio: typeof data.bio === 'string' ? data.bio.slice(0, 300) : '',
+                            css: typeof data.css === 'string' ? data.css : ''
+                        });
+                    });
+                    list.sort(function (a, b) { return a.name.localeCompare(b.name, 'it'); });
+                    state.themes = list;
+                    state.themesStatus = 'ready';
+
+                    if (state.activeId) {
+                        var found = list.filter(function (t) { return t.id === state.activeId; })[0];
+                        if (!found) {
+                            deactivateTheme();
+                        } else {
+                            var safe = sanitizeCss(found.css);
+                            if (safe) {
+                                applyThemeStyle(found.id, safe);
+                                writeCache(found.id, safe);
+                            } else {
+                                deactivateTheme();
+                            }
+                        }
+                    }
+                    renderThemes();
+                }).catch(function (err) {
+                    console.error('Errore caricamento temi:', err);
+                    state.themesStatus = 'error';
+                    renderThemes();
+                });
+            }
+
+            function validateSavedTheme(id) {
+                if (themesDisabledByUrl) return;
+                if (!isValidDocId(id)) {
+                    deactivateTheme();
+                    return;
+                }
+                state.activeId = id;
+                db.collection(THEMES_COLLECTION).doc(id).get().then(function (doc) {
+                    if (state.activeId !== id) return;
+                    var data = doc.exists ? doc.data() : null;
+                    if (!data || !isVisible(data.visible)) {
+                        removeThemeStyle();
+                        state.activeId = null;
+                        clearLocalTheme();
+                        return;
+                    }
+                    var safe = sanitizeCss(data.css);
+                    if (!safe) {
+                        removeThemeStyle();
+                        state.activeId = null;
+                        clearLocalTheme();
+                        return;
+                    }
+                    applyThemeStyle(id, safe);
+                    storageSet(STORAGE_KEY, id);
+                    writeCache(id, safe);
+                    if (!backdrop.hidden) renderThemes();
+                }).catch(function (err) {
+                    console.error('Errore verifica tema:', err);
+                });
+            }
+
+            function getGreeting() {
+                var h = new Date().getHours();
+                if (h < 12) return 'Buongiorno';
+                if (h < 18) return 'Buon pomeriggio';
+                return 'Buonasera';
+            }
+
+            function renderDate() {
+                try {
+                    $('greeting-date').textContent = new Date().toLocaleDateString('it-IT', {
+                        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+                    });
+                } catch (e) {}
+            }
+            renderDate();
+
+            auth.onAuthStateChanged(function (user) {
+                if (!user) {
+                    window.location.href = 'index.html';
+                    return;
+                }
+
+                state.uid = user.uid;
+                var shortUid = user.uid.substring(0, 12) + '…';
+                $('profile-uid').textContent = 'ID: ' + shortUid;
+                $('footer-hint').textContent = 'Aura Launchboard · ' + user.uid.substring(0, 8) + '…';
+
+                var localId = storageGet(STORAGE_KEY);
+                state.activeId = isValidDocId(localId) ? localId : null;
+
+                db.collection('users').doc(user.uid).get().then(function (doc) {
+                    var data = doc.exists ? (doc.data() || {}) : {};
+                    var nome = typeof data.nome === 'string' ? data.nome : '';
+                    var cognome = typeof data.cognome === 'string' ? data.cognome : '';
+
+                    var fullName = (nome + ' ' + cognome).trim();
+                    $('profile-name').textContent = fullName || 'Utente';
+                    $('greeting-name').textContent = getGreeting() + (nome ? ', ' + nome : '') + ' 👋';
+
+                    var img = safeImageUrl(data.profileImage);
+                    $('profile-img').src = img || 'images/default.png';
+
+                    var remote;
+                    if (Object.prototype.hasOwnProperty.call(data, 'activeTheme')) {
+                        remote = data.activeTheme === null ? null : data.activeTheme;
+                        if (remote === null) {
+                            removeThemeStyle();
+                            state.activeId = null;
+                            clearLocalTheme();
+                        } else if (typeof remote === 'string') {
+                            validateSavedTheme(remote);
+                        }
+                    } else if (state.activeId) {
+                        validateSavedTheme(state.activeId);
+                    }
+                }).catch(function (err) {
+                    console.error('Errore:', err);
+                    $('profile-name').textContent = 'Utente';
+                    if (state.activeId) validateSavedTheme(state.activeId);
+                });
+            });
+
+            $('profile-img').addEventListener('error', function () {
+                if (this.getAttribute('src') !== 'images/default.png') this.src = 'images/default.png';
+            });
+        })();
     </script>
 </body>
 </html>

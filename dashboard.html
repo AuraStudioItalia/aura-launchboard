@@ -1219,18 +1219,22 @@
                 state.themesStatus = 'loading';
                 renderThemes();
 
-                db.collection(THEMES_COLLECTION).get().then(function (snapshot) {
-                    var list = [];
-                    snapshot.forEach(function (doc) {
-                        var data = doc.data() || {};
-                        if (!isVisible(data.visible)) return;
-                        list.push({
-                            id: doc.id,
-                            name: String(data.name || doc.id).slice(0, 60),
-                            bio: typeof data.bio === 'string' ? data.bio.slice(0, 300) : '',
-                            css: typeof data.css === 'string' ? data.css : ''
-                        });
-                    });
+            db.collection(THEMES_COLLECTION)
+                .where('visible', '==', true)
+                .get()
+                .then(function (snapshot) {
+                var list = [];
+                snapshot.forEach(function (doc) {
+                var data = doc.data() || {};
+            if (!isVisible(data.visible)) return; // difesa extra, può restare
+                list.push({
+                id: doc.id,
+                name: String(data.name || doc.id).slice(0, 60),
+                bio: typeof data.bio === 'string' ? data.bio.slice(0, 300) : '',
+                css: typeof data.css === 'string' ? data.css : ''
+      });
+    });
+
                     list.sort(function (a, b) { return a.name.localeCompare(b.name, 'it'); });
                     state.themes = list;
                     state.themesStatus = 'ready';

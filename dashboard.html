@@ -13,6 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 
+    <script src="https://account.aurastudioitalia.it/aura-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
@@ -701,7 +702,7 @@
                 </button>
 
                 <div class="dropdown" id="profile-menu" role="menu">
-                    <a href="settings.html" class="dropdown-item" role="menuitem">
+                    <a href="#" onclick="AuraAuth.openSettings(); return false;" class="dropdown-item" role="menuitem">
                         <i class="fa-solid fa-gear" aria-hidden="true"></i> Impostazioni
                     </a>
                     <button type="button" class="dropdown-item" id="themes-menu-btn" role="menuitem">
@@ -986,11 +987,7 @@
 
             $('logout-btn').addEventListener('click', function (e) {
                 e.preventDefault();
-                auth.signOut().catch(function (err) {
-                    console.error('Errore uscita:', err);
-                }).then(function () {
-                    window.location.href = 'index.html';
-                });
+                AuraAuth.logout();
             });
 
             Array.prototype.forEach.call(document.querySelectorAll('.app-icon img'), function (img) {
@@ -1311,7 +1308,7 @@
 
             auth.onAuthStateChanged(function (user) {
                 if (!user) {
-                    window.location.href = 'index.html';
+                    AuraAuth.toLogin();
                     return;
                 }
 
